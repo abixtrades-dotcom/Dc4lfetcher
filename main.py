@@ -1,5 +1,4 @@
 import itertools, os, random, string, threading, time
-from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import requests
 
@@ -85,9 +84,18 @@ def work(name):
             print("checked", count, flush=True)
 
 
+def worker(it):
+    for name in it:
+        work(name)
+
+
 if __name__ == "__main__":
     threading.Thread(target=serve, daemon=True).start()
     names = ["".join(p) for p in itertools.product(CHARSET, repeat=LENGTH)]
     random.shuffle(names)
-    with ThreadPoolExecutor(THREADS) as ex:
-        ex.map(work, names)
+    it = iter(names)
+    ts = [threading.Thread(target=worker, args=(it,)) for _ in range(THREADS)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
